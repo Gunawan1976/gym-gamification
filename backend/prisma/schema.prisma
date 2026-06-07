@@ -1,0 +1,62 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  hero Hero?
+
+  @@map("users")
+}
+
+model Hero {
+  id           String   @id @default(cuid())
+  name         String
+  heroClass    String   // 'Warrior' | 'Rogue' | 'Mage'
+  difficulty   String   @default("Normal") // 'Easy' | 'Normal' | 'Hard'
+  level        Int      @default(1)
+  xp           Int      @default(0)
+  maxXp        Int      @default(100)
+  hp           Int      @default(100)
+  maxHp        Int      @default(100)
+  strength     Int      @default(10)
+  agility      Int      @default(10)
+  intelligence Int      @default(10)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("heroes")
+}
+
+model Movement {
+  id              String   @id @default(cuid())
+  movementId      String   @unique  // e.g. "MOV-CHST-001"
+  name            String
+  primaryMuscle   String
+  secondaryMuscle String[] // Array of strings
+  equipment       String[] // Array of strings
+  difficulty      String   // "Beginner" | "Intermediate" | "Advanced"
+  classAffinity   String[] // ["Warrior"] | ["Rogue", "Warrior"] | dll
+  baseXp          Int
+  staminaCost     Int
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("movements")
+}

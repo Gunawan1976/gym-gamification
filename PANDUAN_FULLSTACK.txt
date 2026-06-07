@@ -1,0 +1,758 @@
+================================================================================
+  PANDUAN LENGKAP: MEMBUAT PROJECT FULLSTACK (FE + BE)
+  React + Vite + TypeScript | Express + Prisma + PostgreSQL
+  Dibuat berdasarkan project: Gym Gamification RPG
+================================================================================
+
+Dokumen ini menjelaskan alur lengkap dari nol hingga endpoint auth berjalan,
+termasuk cara koneksi Frontend (React) ke Backend (Express + Prisma).
+
+================================================================================
+  GAMBARAN BESAR STRUKTUR AKHIR PROJECT
+================================================================================
+
+  my-project/
+  ├── frontend/               ← React + Vite + TypeScript
+  │   ├── src/
+  │   │   ├── components/
+  │   │   ├── context/
+  │   │   ├── hooks/
+  │   │   ├── layouts/
+  │   │   ├── services/       ← API client (penghubung ke backend)
+  │   │   ├── views/
+  │   │   ├── App.tsx
+  │   │   ├── main.tsx
+  │   │   └── index.css
+  │   ├── public/
+  │   ├── index.html
+  │   ├── .env                ← VITE_API_URL=http://localhost:3000
+  │   ├── package.json
+  │   └── vite.config.ts
+  │
+  ├── backend/                ← Node.js + Express + Prisma
+  │   ├── prisma/
+  │   │   ├── schema.prisma   ← Definisi tabel database
+  │   │   └── migrations/     ← Auto-generated oleh Prisma
+  │   ├── src/
+  │   │   ├── lib/
+  │   │   │   └── prisma.js   ← Singleton Prisma client
+  │   │   ├── controllers/
+  │   │   │   └── auth.controller.js
+  │   │   ├── middlewares/
+  │   │   │   └── auth.middleware.js
+  │   │   ├── routes/
+  │   │   │   └── auth.routes.js
+  │   │   └── index.js        ← Entry point Express server
+  │   ├── .env                ← DATABASE_URL, JWT_SECRET, PORT
+  │   ├── .env.example
+  │   ├── .gitignore
+  │   └── package.json
+  │
+  └── README.md
+
+================================================================================
+  BAGIAN 1: SETUP AWAL — BUAT FOLDER ROOT PROJECT
+================================================================================
+
+LANGKAH 1: Buat folder root project
+─────────────────────────────────────
+  mkdir my-project
+  cd my-project
+
+LANGKAH 2: Buat dua subfolder utama
+─────────────────────────────────────
+  mkdir frontend backend
+
+  KENAPA DUA FOLDER TERPISAH?
+  - frontend/ = semua kode React/Vite, hanya berjalan di browser
+  - backend/  = semua kode Node.js/Express, berjalan di server
+  - Keduanya punya package.json dan node_modules sendiri
+  - Dipisah agar mudah di-deploy ke tempat berbeda (Vercel, Railway, dll)
+
+================================================================================
+  BAGIAN 2: SETUP FRONTEND (React + Vite + TypeScript)
+================================================================================
+
+LANGKAH 3: Inisialisasi project React di folder frontend/
+──────────────────────────────────────────────────────────
+  cd frontend
+  npm create vite@latest . -- --template react-ts
+  npm install
+
+  Hasilnya: Vite akan membuat struktur berikut:
+    frontend/
+    ├── src/
+    │   ├── App.tsx
+    │   ├── main.tsx
+    │   └── index.css
+    ├── index.html
+    ├── package.json
+    └── vite.config.ts
+
+LANGKAH 4: Buat struktur folder src/ frontend
+──────────────────────────────────────────────
+  cd src
+  mkdir components context hooks layouts services views
+
+  Penjelasan tiap folder:
+  - components/ → UI kecil yang reusable (Button, Input, Card, dll)
+  - context/    → React Context untuk state global (auth, game state, dll)
+  - hooks/      → Custom React hooks
+  - layouts/    → Wrapper layout halaman (misal: sidebar + konten)
+  - services/   → File untuk komunikasi ke API backend ← PENTING untuk koneksi FE-BE
+  - views/      → Halaman utama (Login, Register, Dashboard, dll)
+
+LANGKAH 5: Buat file .env di frontend/
+────────────────────────────────────────
+  Buat file: frontend/.env
+  Isi:
+    VITE_API_URL=http://localhost:3000
+
+  PENTING:
+  - Semua env var di Vite HARUS diawali VITE_
+  - Di kode TypeScript diakses via: import.meta.env.VITE_API_URL
+  - Ganti ke URL production saat deploy (misal: https://api.mydomain.com)
+
+================================================================================
+  BAGIAN 3: SETUP BACKEND (Node.js + Express + Prisma)
+================================================================================
+
+LANGKAH 6: Inisialisasi package.json di backend/
+──────────────────────────────────────────────────
+  cd ../../backend
+  
+  Buat file backend/package.json secara manual:
+
+    {
+      "name": "my-project-backend",
+      "version": "1.0.0",
+      "type": "module",           ← WAJIB agar bisa pakai import/export (ESM)
+      "main": "src/index.js",
+      "scripts": {
+        "dev": "node --watch src/index.js",
+        "start": "node src/index.js",
+        "prisma:migrate": "npx prisma migrate dev",
+        "prisma:studio": "npx prisma studio",
+        "prisma:generate": "npx prisma generate"
+      },
+      "dependencies": {
+        "@prisma/client": "^6.0.0",
+        "bcryptjs": "^2.4.3",
+        "cors": "^2.8.5",
+        "dotenv": "^16.4.5",
+        "express": "^4.19.2",
+        "jsonwebtoken": "^9.0.2"
+      },
+      "devDependencies": {
+        "prisma": "^6.0.0"
+      }
+    }
+
+  Penjelasan dependencies:
+  - express     → Framework HTTP server
+  - cors        → Mengizinkan frontend (port 5173) konek ke backend (port 3000)
+  - dotenv      → Membaca file .env ke process.env
+  - @prisma/client → Prisma ORM untuk query database
+  - prisma      → CLI Prisma (migrate, generate, studio)
+  - bcryptjs    → Hashing password (jangan simpan password plain text!)
+  - jsonwebtoken → Membuat & memverifikasi JWT token
+
+LANGKAH 7: Install semua dependencies
+────────────────────────────────────────
+  cd backend
+  npm install
+
+LANGKAH 8: Buat file .env di backend/
+────────────────────────────────────────
+  Buat file: backend/.env
+  Isi:
+
+    DATABASE_URL="postgresql://USERNAME:PASSWORD@HOST:5432/NAMA_DATABASE"
+    JWT_SECRET="isi_dengan_string_random_panjang"
+    JWT_EXPIRES_IN="7d"
+    PORT=3000
+    NODE_ENV=development
+
+  Contoh nyata (PostgreSQL lokal):
+    DATABASE_URL="postgresql://postgres:mypassword@localhost:5432/mydb"
+
+  Contoh nyata (PostgreSQL di jaringan lokal/komputer lain):
+    DATABASE_URL="postgresql://postgres:mypassword@192.168.1.7:5432/mydb"
+
+  TIPS KEAMANAN:
+  - Jangan commit file .env ke Git!
+  - Tambahkan .env ke .gitignore
+  - Buat .env.example berisi template tanpa nilai asli
+
+LANGKAH 9: Buat .gitignore di backend/
+────────────────────────────────────────
+  Buat file: backend/.gitignore
+  Isi:
+    node_modules/
+    .env
+    dist/
+
+LANGKAH 10: Buat struktur folder src/ backend
+───────────────────────────────────────────────
+  cd src
+  mkdir controllers middlewares routes lib
+
+  Penjelasan:
+  - lib/         → Inisialisasi koneksi (Prisma client, database, dll)
+  - controllers/ → Logika bisnis tiap endpoint (register, login, dll)
+  - middlewares/ → Fungsi yang berjalan sebelum controller (auth check, dll)
+  - routes/      → Mapping URL ke controller
+
+================================================================================
+  BAGIAN 4: SETUP PRISMA (ORM untuk PostgreSQL)
+================================================================================
+
+LANGKAH 11: Buat folder prisma/ dan schema.prisma
+───────────────────────────────────────────────────
+  Dari folder backend/, buat:
+    backend/prisma/schema.prisma
+
+  Isi dasar schema.prisma:
+
+    generator client {
+      provider = "prisma-client-js"
+    }
+
+    datasource db {
+      provider = "postgresql"
+      url      = env("DATABASE_URL")     ← Baca dari .env
+    }
+
+    model User {
+      id        String   @id @default(cuid())
+      email     String   @unique
+      password  String
+      createdAt DateTime @default(now())
+      updatedAt DateTime @updatedAt
+
+      hero Hero?          ← Relasi one-to-one ke Hero
+
+      @@map("users")      ← Nama tabel di database
+    }
+
+    model Hero {
+      id           String   @id @default(cuid())
+      name         String
+      heroClass    String
+      level        Int      @default(1)
+      xp           Int      @default(0)
+      ...
+
+      userId String @unique
+      user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+      @@map("heroes")
+    }
+
+  CATATAN PENTING schema.prisma:
+  - @id            → Primary key
+  - @unique        → Nilai harus unik di tabel
+  - @default(...)  → Nilai default jika tidak diisi
+  - @relation      → Mendefinisikan relasi antar tabel (foreign key)
+  - onDelete: Cascade → Jika User dihapus, Hero ikut terhapus
+  - @@map("nama")  → Nama tabel sesungguhnya di database
+
+LANGKAH 12: Generate Prisma Client
+────────────────────────────────────
+  npx prisma generate
+
+  Perintah ini membuat file di node_modules/@prisma/client
+  yang berisi tipe TypeScript sesuai schema.
+
+LANGKAH 13: Jalankan migration ke database
+────────────────────────────────────────────
+  npx prisma migrate dev --name init_auth
+
+  Perintah ini:
+  1. Membaca schema.prisma
+  2. Membuat file SQL di prisma/migrations/
+  3. Menjalankan SQL tersebut ke database (buat tabel)
+  4. Otomatis generate ulang Prisma Client
+
+  Jika database sudah ada tabel lama yang tidak sesuai:
+    npx prisma migrate reset --force   ← HATI-HATI: Hapus semua data!
+
+  Cek isi database via GUI:
+    npx prisma studio
+    → Buka http://localhost:5555
+
+================================================================================
+  BAGIAN 5: MENULIS KODE BACKEND
+================================================================================
+
+LANGKAH 14: Buat Prisma client singleton
+──────────────────────────────────────────
+  File: backend/src/lib/prisma.js
+
+  KENAPA SINGLETON?
+  Di development dengan --watch (hot reload), file bisa di-import berkali-kali.
+  Singleton memastikan hanya ada SATU koneksi database aktif.
+
+    import { PrismaClient } from '@prisma/client';
+
+    const globalForPrisma = globalThis;
+    const prisma = globalForPrisma.prisma ?? new PrismaClient({ log: ['error'] });
+    if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma;
+
+    export default prisma;
+
+LANGKAH 15: Buat auth controller
+──────────────────────────────────
+  File: backend/src/controllers/auth.controller.js
+
+  Controller berisi fungsi async yang:
+  1. Menerima req (request dari client)
+  2. Memproses data (query DB, hash password, dll)
+  3. Mengirim res (response JSON ke client)
+
+  Struktur fungsi register:
+    export const register = async (req, res) => {
+      try {
+        // 1. Ambil data dari req.body
+        const { email, password, heroName, heroClass } = req.body;
+
+        // 2. Validasi input
+        if (!email || !password) return res.status(400).json({ message: '...' });
+
+        // 3. Cek apakah email sudah ada di DB
+        const existing = await prisma.user.findUnique({ where: { email } });
+        if (existing) return res.status(409).json({ message: 'Email sudah terdaftar' });
+
+        // 4. Hash password (JANGAN simpan plain text!)
+        const hashed = await bcrypt.hash(password, 12);
+
+        // 5. Simpan ke database via Prisma
+        const user = await prisma.user.create({
+          data: { email, password: hashed, hero: { create: { ...stats } } },
+          include: { hero: true }
+        });
+
+        // 6. Buat JWT token
+        const token = jwt.sign({ userId: user.id }, process.env.JWT_SECRET, { expiresIn: '7d' });
+
+        // 7. Kirim response sukses
+        return res.status(201).json({ success: true, token, user: { id: user.id, email, hero: ... } });
+      } catch (error) {
+        console.error(error);
+        return res.status(500).json({ message: 'Server error' });
+      }
+    };
+
+  Struktur fungsi login:
+    export const login = async (req, res) => {
+      // 1. Ambil email & password dari req.body
+      // 2. Cari user di database
+      // 3. Bandingkan password dengan bcrypt.compare()
+      // 4. Buat JWT token
+      // 5. Return token + data user
+    };
+
+LANGKAH 16: Buat auth middleware
+──────────────────────────────────
+  File: backend/src/middlewares/auth.middleware.js
+
+  Middleware adalah fungsi yang berjalan SEBELUM controller.
+  Dipakai untuk: cek auth, logging, validasi, dll.
+
+    export const authenticate = (req, res, next) => {
+      const authHeader = req.headers.authorization;
+
+      // Cek ada Bearer token di header
+      if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        return res.status(401).json({ message: 'Token tidak ditemukan' });
+      }
+
+      const token = authHeader.split(' ')[1];
+
+      try {
+        // Verifikasi token
+        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        req.userId = decoded.userId;  // Simpan userId ke req
+        next();                       // Lanjut ke controller
+      } catch (err) {
+        return res.status(401).json({ message: 'Token tidak valid' });
+      }
+    };
+
+LANGKAH 17: Buat auth routes
+──────────────────────────────
+  File: backend/src/routes/auth.routes.js
+
+    import { Router } from 'express';
+    import { register, login, getMe } from '../controllers/auth.controller.js';
+    import { authenticate } from '../middlewares/auth.middleware.js';
+
+    const router = Router();
+
+    router.post('/register', register);             // Tidak butuh auth
+    router.post('/login', login);                   // Tidak butuh auth
+    router.get('/me', authenticate, getMe);         // Butuh auth (middleware dulu)
+
+    export default router;
+
+LANGKAH 18: Buat entry point Express (index.js)
+─────────────────────────────────────────────────
+  File: backend/src/index.js
+
+    import express from 'express';
+    import cors from 'cors';
+    import dotenv from 'dotenv';
+    import authRoutes from './routes/auth.routes.js';
+
+    dotenv.config();  // ← HARUS dipanggil pertama agar .env terbaca
+
+    const app = express();
+    const PORT = process.env.PORT || 3000;
+
+    // MIDDLEWARE GLOBAL
+    app.use(cors({
+      origin: ['http://localhost:5173', 'http://localhost:5174'], // URL frontend Vite
+      credentials: true
+    }));
+    app.use(express.json());  // Agar req.body bisa baca JSON
+
+    // HEALTH CHECK
+    app.get('/', (req, res) => res.json({ status: 'API running' }));
+
+    // MOUNT ROUTES
+    app.use('/api/auth', authRoutes);
+    // app.use('/api/users', userRoutes);   ← tambahkan route lain di sini
+
+    // 404 HANDLER
+    app.use((req, res) => res.status(404).json({ message: 'Route tidak ditemukan' }));
+
+    // ERROR HANDLER GLOBAL
+    app.use((err, req, res, next) => {
+      console.error(err);
+      res.status(500).json({ message: 'Internal server error' });
+    });
+
+    app.listen(PORT, () => console.log(`Server: http://localhost:${PORT}`));
+
+  URUTAN MIDDLEWARE PENTING:
+  1. cors()           → Harus sebelum route
+  2. express.json()   → Harus sebelum route (agar body bisa dibaca)
+  3. Routes           → Setelah middleware global
+  4. 404 handler      → Setelah semua route
+  5. Error handler    → Paling terakhir, harus ada 4 parameter (err,req,res,next)
+
+================================================================================
+  BAGIAN 6: MENULIS KODE FRONTEND — KONEKSI KE BACKEND
+================================================================================
+
+LANGKAH 19: Buat API service (penghubung FE ke BE)
+────────────────────────────────────────────────────
+  File: frontend/src/services/api.ts
+
+  INI ADALAH KUNCI KONEKSI FRONTEND KE BACKEND.
+  Semua request HTTP ke backend dikumpulkan di sini.
+
+    const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+
+    // Helper function yang dipakai semua endpoint
+    async function request<T>(endpoint: string, options = {}): Promise<T> {
+      const { method = 'GET', body, auth = false } = options;
+
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+      };
+
+      // Jika endpoint butuh auth, attach token dari localStorage
+      if (auth) {
+        const token = localStorage.getItem('rpg_gym_token');
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+      }
+
+      const res = await fetch(`${BASE_URL}${endpoint}`, {
+        method,
+        headers,
+        body: body ? JSON.stringify(body) : undefined,
+      });
+
+      const data = await res.json();
+
+      // Jika response tidak OK (4xx, 5xx), lempar error
+      if (!res.ok) throw new Error(data.message || 'Terjadi kesalahan');
+
+      return data;
+    }
+
+    // ENDPOINT-ENDPOINT YANG TERSEDIA
+    export const authApi = {
+      register: (payload) => request('/api/auth/register', { method: 'POST', body: payload }),
+      login: (payload) => request('/api/auth/login', { method: 'POST', body: payload }),
+      getMe: () => request('/api/auth/me', { auth: true }),
+    };
+
+  KENAPA DISATUKAN DI SATU FILE?
+  - Mudah diubah jika URL backend berubah (hanya di satu tempat)
+  - Tipe TypeScript terpusat
+  - Mudah ditambah endpoint baru
+  - Token management terpusat
+
+LANGKAH 20: Buat atau update Context (state global)
+─────────────────────────────────────────────────────
+  File: frontend/src/context/GameStateContext.tsx (atau AuthContext.tsx)
+
+  Context adalah cara React menyimpan state yang bisa diakses
+  oleh semua komponen tanpa prop drilling.
+
+  Tambahkan state auth:
+    const [registered, setRegistered] = useState(() => !!localStorage.getItem('token'));
+    const [isLoading, setIsLoading] = useState(false);
+    const [authError, setAuthError] = useState('');
+    const [hero, setHero] = useState(null);
+
+  Fungsi login:
+    const loginHero = async (email, password) => {
+      setIsLoading(true);
+      setAuthError('');
+      try {
+        const res = await authApi.login({ email, password });
+        localStorage.setItem('token', res.token);   // Simpan token
+        setHero(res.user.hero);                      // Simpan data hero
+        setRegistered(true);                         // Set sudah login
+      } catch (err) {
+        setAuthError(err.message);                   // Tampilkan error
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+  Fungsi logout:
+    const logoutHero = () => {
+      localStorage.removeItem('token');
+      setRegistered(false);
+      setHero(null);
+    };
+
+  ALUR PENYIMPANAN TOKEN:
+  1. User login → backend return JWT token
+  2. Frontend simpan token di localStorage
+  3. Setiap request berikutnya → attach token di Authorization header
+  4. Backend verifikasi token di middleware
+  5. Logout → hapus token dari localStorage
+
+LANGKAH 21: Buat halaman Login
+────────────────────────────────
+  File: frontend/src/views/Login.tsx
+
+  Komponen ini menerima props dari parent (App.tsx):
+    interface LoginProps {
+      onLogin: (email: string, password: string) => Promise<void>;
+      isLoading: boolean;
+      error: string;
+      onSwitchToRegister: () => void;
+    }
+
+  Di dalam form:
+    const handleSubmit = async (e) => {
+      e.preventDefault();
+      await onLogin(email, password);   ← Panggil fungsi dari context via props
+    };
+
+LANGKAH 22: Update App.tsx — routing berdasarkan auth status
+──────────────────────────────────────────────────────────────
+  File: frontend/src/App.tsx
+
+    const AppContent = () => {
+      const { registered, loginHero, isLoading, authError } = useGameState();
+      const [authView, setAuthView] = useState('login');  // 'login' | 'register'
+
+      // Belum login → tampilkan Login atau Register
+      if (!registered) {
+        if (authView === 'login') {
+          return <Login onLogin={loginHero} isLoading={isLoading} error={authError}
+                        onSwitchToRegister={() => setAuthView('register')} />;
+        }
+        return <Registration onSwitchToLogin={() => setAuthView('login')} />;
+      }
+
+      // Sudah login → tampilkan Dashboard
+      return <Dashboard />;
+    };
+
+================================================================================
+  BAGIAN 7: CARA MENJALANKAN KEDUANYA
+================================================================================
+
+LANGKAH 23: Jalankan backend
+──────────────────────────────
+  Terminal 1:
+    cd backend
+    npm run dev
+
+  Output yang benar:
+    🚀 Server running on http://localhost:3000
+    📦 Environment: development
+
+LANGKAH 24: Jalankan frontend
+───────────────────────────────
+  Terminal 2:
+    cd frontend
+    npm run dev
+
+  Output yang benar:
+    VITE v8.x.x  ready in xxx ms
+    ➜  Local:   http://localhost:5173/
+
+LANGKAH 25: Test API secara manual (opsional)
+───────────────────────────────────────────────
+  Test register:
+    curl -X POST http://localhost:3000/api/auth/register \
+      -H "Content-Type: application/json" \
+      -d '{"email":"test@email.com","password":"secret123","heroName":"TestHero","heroClass":"Warrior"}'
+
+  Test login:
+    curl -X POST http://localhost:3000/api/auth/login \
+      -H "Content-Type: application/json" \
+      -d '{"email":"test@email.com","password":"secret123"}'
+
+  Test endpoint yang butuh auth (ganti TOKEN dengan token yang didapat dari login):
+    curl http://localhost:3000/api/auth/me \
+      -H "Authorization: Bearer TOKEN_DI_SINI"
+
+================================================================================
+  BAGIAN 8: RINGKASAN ALUR KONEKSI FRONTEND ↔ BACKEND
+================================================================================
+
+  ALUR REGISTER:
+  ──────────────
+  User isi form (email, password, name, class)
+    → handleSubmit() di Registration.tsx
+    → registerHero() di GameStateContext.tsx
+    → authApi.register() di services/api.ts
+    → fetch POST ke http://localhost:3000/api/auth/register
+    → auth.routes.js → auth.controller.js (register)
+    → bcrypt.hash(password) → prisma.user.create()
+    → Database PostgreSQL simpan data
+    → Return JWT token + data hero
+    → Frontend simpan token di localStorage
+    → setRegistered(true) → render Dashboard
+
+  ALUR LOGIN:
+  ───────────
+  User isi form (email, password)
+    → handleSubmit() di Login.tsx
+    → loginHero() di GameStateContext.tsx
+    → authApi.login() di services/api.ts
+    → fetch POST ke http://localhost:3000/api/auth/login
+    → auth.routes.js → auth.controller.js (login)
+    → prisma.user.findUnique(email) → bcrypt.compare(password)
+    → Return JWT token + data hero
+    → Frontend simpan token di localStorage
+    → setRegistered(true) → render Dashboard
+
+  ALUR REQUEST YANG BUTUH AUTH:
+  ─────────────────────────────
+  Komponen butuh data user
+    → Panggil authApi.getMe() dari services/api.ts
+    → request() baca token dari localStorage
+    → Kirim header: Authorization: Bearer <token>
+    → Backend terima request
+    → authenticate middleware verifikasi token (jwt.verify)
+    → Jika valid: req.userId = decoded.userId → next() ke controller
+    → Controller query database → return data
+    → Frontend tampilkan data
+
+================================================================================
+  BAGIAN 9: CHECKLIST URUTAN PEMBUATAN (QUICK REFERENCE)
+================================================================================
+
+  [ ] 1.  Buat folder root: mkdir my-project && cd my-project
+  [ ] 2.  Buat subfolder: mkdir frontend backend
+  [ ] 3.  Init frontend: cd frontend → npm create vite@latest . -- --template react-ts
+  [ ] 4.  Install frontend deps: npm install
+  [ ] 5.  Buat struktur src/: mkdir components context hooks layouts services views
+  [ ] 6.  Buat frontend/.env: VITE_API_URL=http://localhost:3000
+  [ ] 7.  Tulis backend/package.json dengan semua dependencies
+  [ ] 8.  Install backend deps: cd backend → npm install
+  [ ] 9.  Buat backend/.env: DATABASE_URL, JWT_SECRET, PORT
+  [ ] 10. Buat backend/.gitignore
+  [ ] 11. Buat struktur src/: mkdir controllers middlewares routes lib
+  [ ] 12. Buat prisma/schema.prisma dengan model User dan model lainnya
+  [ ] 13. Generate Prisma: npx prisma generate
+  [ ] 14. Migrate DB: npx prisma migrate dev --name init
+  [ ] 15. Tulis backend/src/lib/prisma.js (singleton)
+  [ ] 16. Tulis backend/src/controllers/auth.controller.js (register, login, getMe)
+  [ ] 17. Tulis backend/src/middlewares/auth.middleware.js (verifikasi JWT)
+  [ ] 18. Tulis backend/src/routes/auth.routes.js (POST /register, POST /login, GET /me)
+  [ ] 19. Tulis backend/src/index.js (setup express, cors, mount routes)
+  [ ] 20. Tulis frontend/src/services/api.ts (fetch wrapper + endpoint functions)
+  [ ] 21. Update Context: tambah loginHero, logoutHero, registerHero yang panggil API
+  [ ] 22. Buat frontend/src/views/Login.tsx
+  [ ] 23. Update frontend/src/App.tsx (routing login ↔ register ↔ dashboard)
+  [ ] 24. Jalankan backend: npm run dev (port 3000)
+  [ ] 25. Jalankan frontend: npm run dev (port 5173)
+  [ ] 26. Test dengan curl atau Postman
+
+================================================================================
+  BAGIAN 10: HAL-HAL YANG SERING BIKIN ERROR
+================================================================================
+
+  1. CORS Error di browser:
+     → Pastikan di backend, origin di cors() = URL frontend yang benar
+     → Contoh: origin: 'http://localhost:5173'
+
+  2. Prisma Error: "Can't reach database server":
+     → Pastikan PostgreSQL sudah running
+     → Cek DATABASE_URL di .env apakah benar (user, password, host, port, dbname)
+     → Untuk koneksi remote: pastikan pg_hba.conf mengizinkan IP kamu
+
+  3. JWT Error: "invalid signature":
+     → JWT_SECRET di .env backend tidak boleh berubah setelah token dibuat
+     → Kalau ubah secret, semua token lama menjadi invalid (user harus login ulang)
+
+  4. "import.meta.env.VITE_API_URL is undefined":
+     → Pastikan nama variable diawali VITE_
+     → Restart Vite dev server setelah ubah .env
+
+  5. "Cannot use import statement" di backend:
+     → Pastikan ada "type": "module" di package.json backend
+     → Atau ganti ke require() (CommonJS)
+
+  6. Prisma model tidak sync dengan database:
+     → Jalankan: npx prisma migrate dev
+     → Jika ada conflict: npx prisma migrate reset (HAPUS SEMUA DATA!)
+
+  7. bcrypt error di ESM:
+     → Gunakan "bcryptjs" (pure JS, kompatibel ESM)
+     → Bukan "bcrypt" (native addon, perlu kompilasi)
+
+================================================================================
+  BAGIAN 11: MENAMBAH ENDPOINT BARU (POLA YANG SAMA)
+================================================================================
+
+  Setiap kali mau buat endpoint baru, ikuti urutan ini:
+
+  1. Tambah model di prisma/schema.prisma (jika butuh tabel baru)
+     → npx prisma migrate dev --name nama_fitur
+
+  2. Buat controller baru:
+     → backend/src/controllers/workout.controller.js
+     → Tulis fungsi: createWorkout, getWorkouts, dll
+
+  3. Buat routes baru:
+     → backend/src/routes/workout.routes.js
+     → Mapping URL ke controller, pasang middleware jika perlu
+
+  4. Daftarkan route di index.js:
+     → app.use('/api/workouts', workoutRoutes);
+
+  5. Tambah fungsi di frontend/src/services/api.ts:
+     → export const workoutApi = { create: ..., getAll: ... }
+
+  6. Panggil dari Context atau langsung dari komponen React
+
+================================================================================
+
+  Dokumen ini dibuat dari project: Gym Gamification RPG
+  Stack: React 19 + Vite 8 + TypeScript | Express 4 + Prisma 6 + PostgreSQL 18
+  Dibuat: Juni 2026
+
+================================================================================
